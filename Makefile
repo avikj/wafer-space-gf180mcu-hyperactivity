@@ -76,8 +76,13 @@ help: ## Show this help message
 all: librelane ## Build the project (runs LibreLane)
 .PHONY: all
 
+# ciel's default data source (static-web:https://fossi-foundation.github.io/ciel-releases)
+# redirects to www-archive.fossi-foundation.org, which returned HTTP 500 on 2026-11-30.
+# The GitHub Releases mirror of the same artifacts works; override if needed.
+CIEL_DATA_SOURCE ?= github-releases:fossi-foundation/ciel-releases
+
 $(PDK_ROOT)/ciel/gf180mcu/versions/$(PDK_COMMIT)/$(PDK):
-	ciel enable $(PDK_COMMIT) --pdk-root $(PDK_ROOT) --pdk $(PDK) --include-libraries all
+	ciel enable $(PDK_COMMIT) --pdk-root $(PDK_ROOT) --pdk $(PDK) --include-libraries all --data-source $(CIEL_DATA_SOURCE)
 
 clone-pdk: $(PDK_ROOT)/ciel/gf180mcu/versions/$(PDK_COMMIT)/$(PDK) ## Clone the gf180mcu PDK
 .PHONY: clone-pdk
@@ -134,3 +139,22 @@ sim-gl: clone-pdk defines ## Run gate-level simulation with cocotb (after copy-f
 sim-view: ## View simulation waveforms in GTKWave
 	gtkwave cocotb/sim_build/chip_top.fst
 .PHONY: sim-view
+
+# Official wafer.space precheck (https://github.com/wafer-space/gf180mcu-precheck).
+# Must pass before the wafer.space submission deadline.
+PRECHECK_DIR ?= $(MAKEFILE_DIR)/gf180mcu-precheck
+PRECHECK_COMMIT ?= 493be696a6573dc3ff0431f2c5eca061cdbe3733
+PRECHECK_GDS ?= $(MAKEFILE_DIR)/final/gds/$(TOP).gds
+PRECHECK_THREADS ?= max
+PRECHECK_WORKERS ?= 1
+
+$(PRECHECK_DIR):
+	git clone https://github.com/wafer-space/gf180mcu-precheck.git $(PRECHECK_DIR)
+	git -C $(PRECHECK_DIR) checkout $(PRECHECK_COMMIT)
+
+clone-precheck: $(PRECHECK_DIR) ## Clone the official wafer.space gf180mcu-precheck
+.PHONY: clone-precheck
+
+precheck: clone-pdk clone-precheck ## Run the official wafer.space precheck on final/gds (run inside the precheck nix shell, see README)
+	cd $(PRECHECK_DIR) && PDK_ROOT=$(PDK_ROOT) PDK=$(PDK) python3 precheck.py --input $(PRECHECK_GDS) --top $(TOP) --slot $(SLOT) --threads $(PRECHECK_THREADS) --workers $(PRECHECK_WORKERS) --dir $(MAKEFILE_DIR)/precheck --run-tag ci --output $(MAKEFILE_DIR)/precheck/$(TOP).oas
+.PHONY: precheck

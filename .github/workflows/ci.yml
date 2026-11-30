@@ -33,7 +33,6 @@ jobs:
     steps:
       - name: Define the Matrix
         id: export-matrix
-        if: 
         run: |
           if ${{ github.repository == 'wafer-space/gf180mcu-project-template' }}; then
             echo "matrix={\"slot\":['1x1', '0p5x1', '1x0p5', '0p5x0p5'],\"domain\":['5v','3v3'],\"include\": [{\"pad\": 'gf180mcu_fd_io', \"domain\": '5v'},{\"scl\": 'gf180mcu_fd_sc_mcu7t5v0', \"domain\": '5v'},{\"sram\": 'gf180mcu_fd_ip_sram', \"domain\": '5v'},{\"pad\": 'gf180mcu_ocd_io', \"domain\": '3v3'},{\"scl\": 'gf180mcu_as_sc_mcu7t3v3', \"domain\": '3v3'},{\"sram\": 'gf180mcu_ocd_ip_sram', \"domain\": '3v3'}]}" >> $GITHUB_OUTPUT
@@ -122,3 +121,26 @@ jobs:
           # cocotb also returns 0 upon failure
           # check the simulation results
           ! grep failure cocotb/sim_build/results.xml
+      - name: Clone the official wafer.space precheck
+        if: success() || failure()
+        run: |
+          nix develop --command make clone-precheck
+      - name: Run the official wafer.space precheck
+        if: success() || failure()
+        run: |
+          mkdir -p precheck
+          cd gf180mcu-precheck
+          nix develop --accept-flake-config --command bash -c "cd .. && make precheck"
+      - name: Upload precheck results
+        if: success() || failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.slot }}_${{ matrix.domain }}_precheck
+          path: |
+            precheck/runs/*/*.log
+            precheck/runs/*/**/*.log
+            precheck/runs/*/**/*.rpt
+            precheck/runs/*/**/*.lyrdb
+            precheck/runs/*/**/*.json
+            precheck/*.oas
+          if-no-files-found: warn
