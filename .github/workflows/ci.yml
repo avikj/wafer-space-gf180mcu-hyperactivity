@@ -12,6 +12,11 @@ on:
   pull_request:
   # Manual Dispatch
   workflow_dispatch:
+    inputs:
+      gds_run_id:
+        description: "Optional prior CI run ID to reuse its built GDS artifact and run precheck immediately"
+        required: false
+        default: ""
 
 concurrency:
   # Behavior:
@@ -41,11 +46,14 @@ jobs:
           fi
     outputs:
       matrix: ${{ steps.export-matrix.outputs.matrix }}
+
   chip:
     runs-on: ubuntu-24.04
+    timeout-minutes: 360
     name: Build the Chip
     needs:
       - prepare
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.gds_run_id != '') }}
     strategy:
       matrix: ${{fromJSON(needs.prepare.outputs.matrix)}}
     steps:
@@ -121,18 +129,88 @@ jobs:
           # cocotb also returns 0 upon failure
           # check the simulation results
           ! grep failure cocotb/sim_build/results.xml
-      - name: Clone the official wafer.space precheck
-        if: success() || failure()
+
+  precheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    name: Run wafer.space Precheck
+    needs:
+      - prepare
+      - chip
+    if: ${{ !cancelled() && (needs.chip.result == 'success' || (needs.chip.result == 'skipped' && inputs.gds_run_id != '')) }}
+    strategy:
+      matrix: ${{fromJSON(needs.prepare.outputs.matrix)}}
+    steps:
+      - name: Set variables
         run: |
-          nix develop --command make clone-precheck
+          echo "SLOT=${{ matrix.slot }}" >> $GITHUB_ENV
+          echo "SRAM=${{ matrix.sram }}" >> $GITHUB_ENV
+          echo "PAD=${{ matrix.pad }}" >> $GITHUB_ENV
+          echo "SCL=${{ matrix.scl }}" >> $GITHUB_ENV
+      - name: Maximize build space
+        uses: AdityaGarg8/remove-unwanted-software@v5
+        with:
+          remove-dotnet: "true"
+          remove-android: "true"
+          remove-haskell: "true"
+          remove-codeql: "true"
+          remove-docker-images: "true"
+      - name: Allocate 8GB swap headroom for KLayout DRC
+        run: |
+          if ! swapon --show | grep -q '/swapfile_precheck'; then
+            sudo fallocate -l 8G /swapfile_precheck
+            sudo chmod 600 /swapfile_precheck
+            sudo mkswap /swapfile_precheck
+            sudo swapon /swapfile_precheck
+          fi
+          free -h
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - name: Download GDS from current run
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.gds_run_id != '') }}
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ matrix.slot }}_${{ matrix.domain }}_gds
+          path: final/gds
+      - name: Download GDS from specified prior run
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.gds_run_id != '' }}
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ matrix.slot }}_${{ matrix.domain }}_gds
+          path: final/gds
+          run-id: ${{ inputs.gds_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify input GDS
+        run: |
+          ls -lh final/gds/
+          test -s final/gds/chip_top.gds
+          shasum final/gds/chip_top.gds
+      - name: Setup Nix
+        uses: ./.github/actions/setup_nix
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          nix_cache_domain: ${{ vars.NIX_CACHE }}
+          nix_public_key: ${{ vars.NIX_PUBLIC_KEY }}
+      - name: Build with Nix
+        uses: ./.github/actions/build_nix
+        with:
+          nix_system: x86_64-linux
+      - name: Clone the PDK and official wafer.space precheck
+        run: |
+          nix develop --command make clone-pdk clone-precheck
       - name: Run the official wafer.space precheck
-        if: success() || failure()
         run: |
           mkdir -p precheck
           cd gf180mcu-precheck
           nix develop --accept-flake-config --command bash -c "cd .. && make precheck"
+      - name: Verify precheck OAS output
+        run: |
+          ls -lh precheck/*.oas
+          test -s precheck/chip_top.oas
+          shasum precheck/chip_top.oas | tee -a $GITHUB_STEP_SUMMARY
       - name: Upload precheck results
-        if: success() || failure()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.slot }}_${{ matrix.domain }}_precheck
