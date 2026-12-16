@@ -6,6 +6,8 @@ on:
   push:
     branches:
       - "**"
+    branches-ignore:
+      - "signoff/**"
     tags-ignore:
       - "**"
   # Runs on all PRs

@@ -1,0 +1,36 @@
+{
+  "shuttle": "wafer.space GF180MCU Run 3 (1x1 full slot, gf180mcuD 5V, 2x sram512x8m8wm1)",
+  "source_commit": "2ce890c",
+  "verified_ci_run": "https://github.com/avikj/wafer-space-gf180mcu-hyperactivity/actions/runs/49136452782",
+  "precheck_metrics": {
+    "klayout__density_error__count": 0,
+    "klayout__zero_area_polygons__count": 0,
+    "klayout__antenna_error__count": 0,
+    "magic__drc_error__count": 0,
+    "klayout__drc_error__count": 0
+  },
+  "files": {
+    "chip_top.oas": {
+      "bytes": 2571113,
+      "sha256": "f59b3a223a61040857edf9eabc3619a1563e6c8f1c50c12c35b0ee7278223ca8",
+      "sha1": "05abbdc459fa7bfb0d8c294a0586a65f5851c599",
+      "md5": "9cb6fbff7b0c7b021877ef5fe0d27db7",
+      "github_blob_url": "https://github.com/avikj/wafer-space-gf180mcu-hyperactivity/blob/signoff/gf180mcu-run3/signoff/chip_top.oas",
+      "raw_download_url": "https://raw.githubusercontent.com/avikj/wafer-space-gf180mcu-hyperactivity/signoff/gf180mcu-run3/signoff/chip_top.oas"
+    },
+    "chip_top.gds.gz": {
+      "bytes": 27379125,
+      "sha256": "8961704dfc816b563b603059f19a8e44f8d4bfcec5a5aef0a00e8dfda9afc8da",
+      "sha1": "d00fd0c572f3180e8b6e3f082ba972df26de5f21",
+      "md5": "482c96ceaed5267d68dd5d367713c21e",
+      "uncompressed_gds": {
+        "bytes": 177660198,
+        "sha256": "48e7be2589b3d400dfc17ab2899e0ffe2046948b376b44a939d20b84c3ef1b30",
+        "sha1": "cd70f5d8901e50e1cb5bdb3c38c91cb46a25e635",
+        "md5": "bbae4aa16bfe810b12218b3d0965c8f0"
+      },
+      "github_blob_url": "https://github.com/avikj/wafer-space-gf180mcu-hyperactivity/blob/signoff/gf180mcu-run3/signoff/chip_top.gds.gz",
+      "raw_download_url": "https://raw.githubusercontent.com/avikj/wafer-space-gf180mcu-hyperactivity/signoff/gf180mcu-run3/signoff/chip_top.gds.gz"
+    }
+  }
+}
