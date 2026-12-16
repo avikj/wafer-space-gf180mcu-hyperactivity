@@ -6,7 +6,7 @@ on:
   push:
     branches:
       - "**"
-    branches-ignore:
+    paths-ignore:
       - "signoff/**"
     tags-ignore:
       - "**"
